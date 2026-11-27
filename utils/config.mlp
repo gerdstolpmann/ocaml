@@ -17,9 +17,17 @@
 (* The main OCaml version string has moved to ../build-aux/ocaml_version.m4 *)
 let version = Sys.ocaml_version
 
-let bindir = "%%BINDIR%%"
+let wasicaml_root = Sys.getenv_opt "WASICAML_ROOT"
 
-let standard_library_default = "%%LIBDIR%%"
+let bindir =
+  wasicaml_root
+  |> Option.map (fun root -> Filename.concat root "bin")
+  |> Option.value ~default: "%%BINDIR%%"
+
+let standard_library_default =
+  wasicaml_root
+  |> Option.map (fun root -> Filename.concat root "lib/ocaml")
+  |> Option.value ~default: "%%LIBDIR%%"
 
 let standard_library =
   try
@@ -30,8 +38,41 @@ let standard_library =
   with Not_found ->
     standard_library_default
 
+[@@@ocaml.warning "-26"]
+let args_of_command cmd =
+  let n = String.length cmd in
+  let rec skip_double_quotes i =
+    if i < n then
+      if cmd.[i] = '\\' then skip_double_quotes (i+2) else
+        if cmd.[i] <> '"' then skip_double_quotes (i+1) else
+          i+1
+    else
+      n in
+  let rec skip_single_quotes i =
+    if i < n then
+      if cmd.[i] <> '\'' then skip_single_quotes (i+1) else
+        i+1
+    else
+      n in
+  let rec skip i =
+    if i < n then
+      if cmd.[i] = ' ' || cmd.[i] = '\t' then
+        String.sub cmd (i+1) (n-i-1)
+      else if cmd.[i] = '"' then
+        skip_double_quotes i |> skip
+      else if cmd.[i] = '\'' then
+        skip_single_quotes i |> skip
+      else
+        skip (i+1)
+    else
+      "" in
+  skip 0
+
 let ccomp_type = "%%CCOMPTYPE%%"
-let c_compiler = "%%CC%%"
+let c_compiler =
+  wasicaml_root
+  |> Option.map (fun root -> Filename.concat root "bin/wasi_cc")
+  |> Option.value ~default: "%%CC%%"
 let c_output_obj = "%%OUTPUTOBJ%%"
 let c_has_debug_prefix_map = %%CC_HAS_DEBUG_PREFIX_MAP%%
 let as_has_debug_prefix_map = %%AS_HAS_DEBUG_PREFIX_MAP%%
@@ -56,7 +97,10 @@ let native_c_libraries = "%%NATIVECCLIBS%%"
 let native_pack_linker = "%%PACKLD%%"
 let default_rpath = "%%RPATH%%"
 let mksharedlibrpath = "%%MKSHAREDLIBRPATH%%"
-let ar = "%%ARCMD%%"
+let ar =
+  wasicaml_root
+  |> Option.map (fun root -> Filename.concat root "bin/wasi_ar")
+  |> Option.value ~default: "%%ARCMD%%"
 let supports_shared_libraries = %%SUPPORTS_SHARED_LIBRARIES%%
 let mkdll, mkexe, mkmaindll =
   (* @@DRA Cygwin - but only if shared libraries are enabled, which we
@@ -75,7 +119,16 @@ let mkdll, mkexe, mkmaindll =
     with Not_found ->
       "%%MKDLL%%", "%%MKEXE%%", "%%MKMAINDLL%%"
   else
-    "%%MKDLL%%", "%%MKEXE%%", "%%MKMAINDLL%%"
+    let mkexe_raw = "%%MKEXE%%" in
+    let mkexe =
+      wasicaml_root
+      |> Option.map
+           (fun root ->
+             let mkexe_args = args_of_command mkexe_raw in
+             (Filename.concat root "bin/wasi_cc") ^ " " ^ mkexe_args
+           )
+      |> Option.value ~default: mkexe_raw in
+    "%%MKDLL%%", mkexe, "%%MKMAINDLL%%"
 
 let flambda = %%FLAMBDA%%
 let with_flambda_invariants = %%WITH_FLAMBDA_INVARIANTS%%
@@ -127,7 +180,10 @@ let architecture = "%%ARCH%%"
 let model = "%%MODEL%%"
 let system = "%%SYSTEM%%"
 
-let asm = "%%ASM%%"
+let asm =
+  wasicaml_root
+  |> Option.map (fun root -> Filename.concat root "bin/wasi_cc" ^ " -c")
+  |> Option.value ~default: "%%ASM%%"
 let asm_cfi_supported = %%ASM_CFI_SUPPORTED%%
 let with_frame_pointers = %%WITH_FRAME_POINTERS%%
 let profinfo = %%WITH_PROFINFO%%
