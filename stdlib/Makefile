@@ -126,13 +126,18 @@ CAMLHEADERS =\
   camlheaderd target_camlheaderd \
   camlheaderi target_camlheaderi
 
+# for WasiCaml we want the long form to get relocability
+LONG_SHEBANG := true
+
 # The % in pattern rules must always match something, hence the slightly strange
 # patterns and $(subst ...) since `camlheader%:` wouldn't match `camlheader`
 ifeq "$(SHEBANGSCRIPTS)" "true"
 camlhead%: $(ROOTDIR)/Makefile.config Makefile
 ifeq "$(LONG_SHEBANG)" "true"
 	echo '#!/bin/sh' > $@
-	echo 'exec "$(BINDIR)/ocamlrun$(subst er,,$*)" "$$0" "$$@"' >> $@
+	echo "BINDIR='$(BINDIR)'" >> $@
+	echo 'if [ -n "$${WASICAML_ROOT}" ]; then BINDIR="$${WASICAML_ROOT}/bin"; fi' >> $@
+	echo 'exec "$${BINDIR}/ocamlrun$(subst er,,$*)" "$$0" "$$@"' >> $@
 else
 	echo '#!$(BINDIR)/ocamlrun$(subst er,,$*)' > $@
 endif
