@@ -145,7 +145,14 @@ endif
 # TODO This does not take long shebangs into account (since TARGET_BINDIR is not
 #      yet processed by configure)
 target_%: $(ROOTDIR)/Makefile.config Makefile
+ifeq "$(LONG_SHEBANG)" "true"
+	echo '#!/bin/sh' > $@
+	echo "BINDIR='$(TARGET_BINDIR)'" >> $@
+	echo 'if [ -n "$${WASICAML_ROOT}" ]; then BINDIR="$${WASICAML_ROOT}/bin"; fi' >> $@
+	echo 'exec "$${BINDIR}/ocamlrun$(subst camlheader,,$*)" "$$0" "$$@"' >> $@
+else
 	echo '#!$(TARGET_BINDIR)/ocamlrun$(subst camlheader,,$*)' > $@
+endif
 
 camlheader_ur: Makefile
 	echo '#!' | tr -d '\012' > $@
